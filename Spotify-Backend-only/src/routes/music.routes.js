@@ -14,4 +14,9 @@ router.post(
 );
 
 router.post("/album", authMiddelware.authArtist, musicController.createAlbum);
+
+router.get("/", authMiddelware.authUser, musicController.getAllMusic);
+
+router.get("/albums", authMiddelware.authUser, musicController.getAllAlbums);
+
 module.exports = router;

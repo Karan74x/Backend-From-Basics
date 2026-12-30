@@ -1,89 +1,62 @@
 const musicModel = require("../models/music.model.js");
-const jwt = require("jsonwebtoken");
 const albumModel = require("../models/album.model.js");
 const { uploadFile } = require("../services/storage.service.js");
 
 //Create Music
 async function createMusic(req, res) {
-  const token = req.cookies.token;
+  const { title } = req.body;
+  const file = req.file;
 
-  if (!token) {
-    return res.status(401).json({
-      message: "Unauthorized",
-    });
-  }
+  const result = await uploadFile(file.buffer.toString("base64"));
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  console.log("ImageKit Result:", result);
 
-    if (decoded.role !== "artist") {
-      return res.status(403).json({
-        message: "You dont have acces to create music",
-      });
-    }
+  const music = await musicModel.create({
+    uri: result.url,
+    title,
+    artist: req.user.id,
+  });
 
-    const { title } = req.body;
-    const file = req.file;
-
-    const result = await uploadFile(file.buffer.toString("base64"));
-
-    console.log("ImageKit Result:", result);
-
-    const music = await musicModel.create({
-      uri: result.url,
-      title,
-      artist: decoded.id,
-    });
-
-    res.status(201).json({
-      message: "Music Created Successfully",
-      music: {
-        id: music._id,
-        uri: music.uri,
-        title: music.title,
-        artist: music.artist,
-      },
-    });
-  } catch (err) {
-    console.log(err);
-    return res.status(401).json({
-      message: "Something went wrong",
-      error: err.message,
-    });
-  }
+  res.status(201).json({
+    message: "Music Created Successfully",
+    music: {
+      id: music._id,
+      uri: music.uri,
+      title: music.title,
+      artist: music.artist,
+    },
+  });
 }
 
 //create album
 async function createAlbum(req, res) {
-  const token = req.cookies.token;
-  if (!token) {
-    return res.status(401).json({
-      message: "Unauthorized",
-    });
-  }
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    if (decoded.role !== "artist") {
-      return res.status(403).json({
-        message: "You dont have access to create an album",
-      });
-    }
+  const { title, musics } = req.body;
 
-    const { title, musics } = req.body;
+  const album = await albumModel.create({
+    title,
+    artist: req.user.id,
+    musics: musics,
+  });
 
-    const album = await albumModel.create({
-      title,
-      artist: decoded.id,
-      musics: musics,
-    });
-
-    res.status(201).json({
-      album: { id: album._id, title: album.title, artist: album.artist, music: album.musics },
-    });
-  } catch (err) {
-    return res.status(401).json({
-      message: "Unauthorized",
-    });
-  }
+  res.status(201).json({
+    album: { id: album._id, title: album.title, artist: album.artist, music: album.musics },
+  });
 }
-module.exports = { createMusic, createAlbum };
+
+async function getAllMusic(req, res) {
+  const muscis = await musicModel.find().populate("artist");
+
+  res.status(200).json({
+    message: "Music fetched successfully",
+    musics: muscis,
+  });
+}
+
+async function getAllAlbums(req, res) {
+  const albums = await albumModel.find().populate("artist", "username email").populate("musics");
+  res.status(200).json({
+    message: "Album fetched successfully",
+    albums: albums,
+  });
+}
+module.exports = { createMusic, createAlbum, getAllMusic, getAllAlbums };
